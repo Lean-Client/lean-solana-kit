@@ -5,8 +5,8 @@ import SolanaOS.PTokenNZ
 /-!
 # The deployed bytes of `build/solanaos_ptoken.so` do exactly what `PToken.Spec.ProcessDone` says
 
-One theorem over every instruction of the exact ELF (sha256 in `BUILD-HASHES`; `scripts/check-build.sh`
-rebuilds it and checks the hash and the instruction words in `Proof/Built/solanaos_ptoken.lean` against it).
+One theorem over every instruction of the exact ELF (sha256 and rebuild instructions in
+`programs/README.md`; the instruction words are in `Proof/Built/solanaos_ptoken_0.lean`).
 
 It joins three kernel-checked facts:
 * `Spec.Auto.solanaos_ptoken_refines` (refine_auto, `Proof/solanaos_ptoken.lean`): whenever the build's instruction words finish, the

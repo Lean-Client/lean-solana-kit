@@ -5,8 +5,8 @@ import SolanaOS.AirdropNZ
 /-!
 # The deployed bytes of `build/solanaos_airdrop.so` do exactly what `Airdrop.Spec.ProcessDone` says
 
-One theorem over every instruction of the exact ELF (sha256 in `BUILD-HASHES`; `scripts/check-build.sh`
-rebuilds it and checks the hash and the instruction words in `Proof/Built/solanaos_airdrop.lean` against it).
+One theorem over every instruction of the exact ELF (sha256 and rebuild instructions in
+`programs/README.md`; the instruction words are in `Proof/Built/solanaos_airdrop_0.lean`).
 
 It joins three kernel-checked facts:
 * `Spec.Auto.solanaos_airdrop_refines` (refine_auto, `Proof/solanaos_airdrop.lean`): whenever the build's instruction words finish, the
