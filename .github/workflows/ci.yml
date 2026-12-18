@@ -30,6 +30,8 @@ jobs:
           restore-keys: ci-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'templates/program/tests/Cargo.lock') }}-
       - name: Kit and Spec build (Lean's kernel checks every theorem)
         run: lake build Kit Spec
+      - name: Source theorems and imported axioms
+        run: tests/source-axioms.sh
       # The project requires this commit (LSK_GIT, LSK_REV), not the tag templates/program/lakefile.toml names.
       - name: lsk new and lsk new --cpi, each then lsk test (LiteSVM) and lsk prove (the bytecode against its source)
         run: |

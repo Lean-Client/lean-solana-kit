@@ -110,9 +110,13 @@ lsk prove
 
 For the unchanged counter, look for `bytecode: PROVEN`. The command performs two checks.
 
-**Source theorems.** `lsk` looks for `theorem` followed by a space at the start of a line in
-`Program.lean` and looks them up in the `Program` namespace. It prints the axioms each one uses and
-rejects any beyond `propext`, `Classical.choice` and `Quot.sound`, including a dependency on `sorry`.
+**Source theorems.** `lsk prove` reads Lean's compiled declarations for `Program` and every module
+it imports, directly or indirectly, from the same project build directory. It requires at least one
+source theorem and checks private, attributed and nested theorems in any namespace. It prints each
+theorem's axiom dependencies and rejects any beyond `propext`, `Classical.choice` and `Quot.sound`,
+including `sorryAx`. An explicit project axiom fails even when unused. To include a separate proof
+file, import it from `Program`. The check follows dependencies into external packages without requiring
+unrelated theorems in those packages to pass.
 
 **Bytecode.** `lsk` turns `build/hello.so` into a Lean definition in `Proof/Built/hello.lean`.
 The kernel checks the decoded instruction words and the generated theorem in `Proof/hello.lean`.

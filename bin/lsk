@@ -49,16 +49,13 @@ test)
 prove)
   build
   n=$(name)
-  # 1. The theorems in Program.lean: the kernel checked them in lake build; here, what each rests on.
-  thms=$(sed -n 's/^theorem \([^ ]*\).*/\1/p' Program.lean)
-  [ -n "$thms" ] || die "no theorem in Program.lean"
-  { echo "import Program"; for t in $thms; do echo "#print axioms Program.$t"; done; } > build/Axioms.lean
-  lake env lean build/Axioms.lean > build/axioms.txt || { cat build/axioms.txt; die "could not check the theorems"; }
+  # 1. Inspect the project's compiled declarations, including local imports.
+  if ! lake env lean "$here/../scripts/CheckAxioms.lean" > build/axioms.txt 2>&1; then
+    cat build/axioms.txt
+    die "source axiom check failed"
+  fi
   cat build/axioms.txt
-  bad=$(tr -d '\n' < build/axioms.txt | grep -o '\[[^]]*\]' | tr -d '[] ' | tr ',' '\n' |
-    grep -vxE 'propext|Classical\.choice|Quot\.sound' || true)
-  [ -z "$bad" ] || die "a theorem rests on more than Lean's three axioms: $bad"
-  echo "source: every theorem in Program.lean is checked and rests on Lean's standard axioms only"
+  echo "source: project theorems in Program and its imports use only Lean's standard axioms"
   # 2. The build: that build/<name>.so does what Program.entrypoint says (refine_auto).
   pk=.lake/packages/lean-solana-kit
   if [ ! -f "$pk/scripts/proof-gen.mjs" ] || [ ! -f "$pk/Spec/Auto.lean" ]; then
