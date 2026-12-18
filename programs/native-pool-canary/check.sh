@@ -6,8 +6,11 @@ test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = 0b534f9df7dbb53c39579a
 mkdir -p build
 lake env lean Observation.lean > build/axioms.txt
 cat build/axioms.txt
-test "$(grep -Fc "depends on axioms: [propext, Quot.sound]" build/axioms.txt)" -eq 5
-test "$(grep -c "depends on axioms:" build/axioms.txt)" -eq 5
+for theorem in activeCovered nativeReserveCovered rejectsShortVault rejectsShortLamports rejectsOverflow; do
+  grep -Fx "'NativePoolCanary.Observation.$theorem' depends on axioms: [propext, Quot.sound]" build/axioms.txt > /dev/null
+done
+grep -Fx "'NativePoolCanary.Observation.rejectsNativeOverflow' does not depend on any axioms" build/axioms.txt > /dev/null
+test "$(wc -l < build/axioms.txt)" -eq 6
 lake exe lean-svm build NativePoolCanary NativePoolCanary.entrypoint -o build/native_pool_canary.so
 lake exe lean-svm build NativePoolCanary NativePoolCanary.entrypoint -o build/native_pool_canary-rebuild.so
 cmp build/native_pool_canary.so build/native_pool_canary-rebuild.so

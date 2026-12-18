@@ -51,10 +51,17 @@ theorem rejectsOverflow (b : Balances)
   obtain ⟨_, _, hs, _, _, _⟩ := ok
   omega
 
+/-- The sum of floor and reserve must also fit in a 64-bit word. -/
+theorem rejectsNativeOverflow (b : Balances)
+    (h : u64Limit ≤ b.floor + b.sol) : ¬ Accepts b := by
+  intro ok
+  exact Nat.not_lt_of_ge h ok.2.2.2.1
+
 #print axioms activeCovered
 #print axioms nativeReserveCovered
 #print axioms rejectsShortVault
 #print axioms rejectsShortLamports
 #print axioms rejectsOverflow
+#print axioms rejectsNativeOverflow
 
 end NativePoolCanary.Observation

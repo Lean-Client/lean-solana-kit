@@ -4,7 +4,7 @@ A standalone Lean Solana Kit example that inspects four synthetic accounts: a po
 
 ## What is proved
 
-`Observation.lean` is a pure model of the final arithmetic guards. Lean checks five theorems: accepted observations cover the active claim and SOL reserve, insufficient vault tokens or pool lamports are rejected, and overflowing token backing is rejected. The model does not prove parsing, account nonmutation, or source-to-sBPF refinement. The separate LiteSVM test exercises the compiled ELF with read-only account metas and compares account data and balances before and after accepted and rejected observations.
+`Observation.lean` is a pure model of the final arithmetic guards. Lean checks six theorems: accepted observations cover the active claim and SOL reserve, insufficient vault tokens or pool lamports are rejected, and overflowing token or native SOL backing is rejected. The model does not prove parsing, account nonmutation, or source-to-sBPF refinement. The separate LiteSVM test exercises the compiled ELF with read-only account metas and asserts each expected instruction-level rejection (not an unrelated transaction failure). It compares the inspected accounts before and after each observation.
 
 ## Reproduce
 
