@@ -93,8 +93,11 @@ has). Times are the proof's check alone, on 4 threads; memory is its peak, where
 in the input region and every account's data is at most 10 MiB, as for every input the runtime serializes. At each exit `refine_auto`
 then derives, from the build's walk, that the instruction data lies past the first account's data (`ix_above`), and
 reads past writes the numbers keep apart see the memory before them (Spec/Far.lean, discharged by `omega`), in the
-build's facts and as the source runs. Programs with calls (next section) are stated on it; of the others only
-CompilerRegression needs it (below).
+build's facts and as the source runs. Programs that call other programs (next section) assume this
+layout. CompilerRegression and programs that read input after a stack spill can also need it. Request it
+explicitly with `lsk prove --laid-out`. For a slow multiply-and-divide, `slow_choice` shares a quotient or
+overflow result between the two executions even when the compiler has spilled an operand. The
+`m_read_far` lemma then uses the layout to separate subsequent input reads from the stack writes.
 
 ## Calls of other programs
 

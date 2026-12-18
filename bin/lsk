@@ -5,7 +5,7 @@
 #                       (--cpi: a payment through the System program, templates/cpi)
 #   build               check the proofs (lake build) and compile to build/<name>.so
 #   test                run the program in LiteSVM (tests/, Rust)
-#   prove               what each theorem rests on; then prove the build itself refines the Lean source
+#   prove [--laid-out]  check source axioms and prove the build (optionally assume the runtime input layout)
 #   deploy [cluster]    print the commands that deploy it from a fresh wallet (runs nothing)
 #   verify <PROGRAM>    print the commands that give it Solscan's verified mark (Lean Verify)
 #
@@ -47,6 +47,12 @@ test)
   build
   cargo run --release -q --manifest-path tests/Cargo.toml -- "build/$(name).so" ;;
 prove)
+  mode=
+  case "$#:${2:-}" in
+    1:) ;;
+    2:--laid-out) mode=laid_out ;;
+    *) die "usage: lsk prove [--laid-out]" ;;
+  esac
   build
   n=$(name)
   # 1. Inspect the project's compiled declarations, including local imports.
@@ -65,7 +71,7 @@ prove)
   fi
   mkdir -p Proof/Built build/prove
   node "$pk/scripts/spec-gen.mjs" "build/$n.so" "$n" > "Proof/Built/$n.lean"
-  BUILT_DIR=Proof/Built node "$pk/scripts/proof-gen.mjs" "$n" Program Program > "Proof/$n.lean"
+  BUILT_DIR=Proof/Built node "$pk/scripts/proof-gen.mjs" "$n" Program Program "$mode" > "Proof/$n.lean"
   if ! lake build "Proof.$n"; then
     echo "bytecode: NOT PROVEN. refine_auto could not prove this build (errors above); what it handles is listed in"
     echo "  $pk/Spec/AUTO.md. The source theorems still hold; the compiled program is tested, not proven."
@@ -88,6 +94,10 @@ prove)
     echo "  (CpiSeesContents: assumed of Agave without its checks of where the call's structures lie, argued from"
     echo "  its code, not proven). What the called program does is not specified: the build and the source make the"
     echo "  same call. The two assumptions are defined in $pk/Spec/Layout.lean and $pk/Spec/Cpi.lean."
+  elif grep -q 'RefinesOn InputLaidOut' "Proof/$n.lean"; then
+    echo "bytecode: PROVEN under InputLaidOut. Spec.Auto.${n}_refines (Proof/$n.lean) assumes the runtime input"
+    echo "  layout defined in $pk/Spec/Layout.lean. On those inputs, whenever build/$n.so finishes, the source"
+    echo "  exits with the same code and leaves the same bytes in the input region."
   else
     echo "bytecode: PROVEN. Spec.Auto.${n}_refines : Refines Built.$n Program.entrypoint (Proof/$n.lean): on every input"
     echo "  on which build/$n.so finishes, Program.entrypoint exits with the same code and leaves the same bytes in the"

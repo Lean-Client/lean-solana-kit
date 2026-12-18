@@ -118,6 +118,12 @@ including `sorryAx`. An explicit project axiom fails even when unused. To includ
 file, import it from `Program`. The check follows dependencies into external packages without requiring
 unrelated theorems in those packages to pass.
 
+**Runtime layout.** For a program that reads instruction data after `mulDiv64`, try
+`lsk prove --laid-out`. This explicitly requests `RefinesOn InputLaidOut` for a non-CPI program.
+The [layout assumption](../Spec/Layout.lean) lets the prover separate input reads from compiler
+stack writes. The usual `lsk prove` still requests `Refines` for these programs. CPI programs
+continue to require both assumptions described below.
+
 **Bytecode.** `lsk` turns `build/hello.so` into a Lean definition in `Proof/Built/hello.lean`.
 The kernel checks the decoded instruction words and the generated theorem in `Proof/hello.lean`.
 This is an abbreviated example.

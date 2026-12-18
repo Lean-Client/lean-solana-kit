@@ -282,6 +282,12 @@ def normCursors (g : MVarId) : MetaM MVarId := g.withContext do
   let (r, _) ← simpGoal g ctx (simprocs := #[← Simp.getSimprocs]) (fvarIdsToSimp := cs)
   return (r.map (·.2)).getD g
 
+/-- A word read after a stack write, once the source and build have both
+been reduced to operations on memory. -/
+theorem m_read_far {m : UInt64 → UInt8} {x a v : UInt64} (h : Far x 8 a 8) :
+    M.r64 (M.w64 m a v) x = M.r64 m x :=
+  r64_w64_far (s := { mem := m }) h
+
 /-- `Far …` from the layout facts: as naturals, by `omega`. -/
 macro "far_tac" : tactic => `(tactic| (unfold Far; simp only [UInt64.toNat_add, UInt64.reduceToNat, Nat.reducePow,
   Nat.reduceMod, Nat.add_mod_mod, Nat.mod_add_mod] at *; omega))
@@ -558,14 +564,14 @@ set_option hygiene false in
 /-- At an exit: the source run on the same memory, evaluated in order along the path the build took; where the
 build's facts do not settle a test of the source (it compares in another order), both ways are taken. -/
 def srcLeafWith (ns : Ident) (evalOnly subst : Bool) : TacticM Unit := do
-  let laid ← withMainContext do
-    return (← getLCtx).any fun d => d.userName == `hix1
   -- the cursors kept as variables while stepping (`hj : (if …) = c`): first left so, the source's own cursor
   -- rewritten to `c` as it is computed (else every account's cursor holds the ones before it, twice over);
   -- failing that, put back
   let cpi ← withMainContext do return (← getLCtx).any fun d => d.type.isAppOf ``CpiSeesContents
   if cpi then cursorRegions
   layoutFacts cpi
+  let laid ← withMainContext do
+    return !cpi && (← getLCtx).any fun d => d.userName == `hix1
   if subst then runT `(tactic| try subst_vars)
   -- (an exit code `hc : 17179869184 = r0` put in, never used as a rewrite of that numeral)
   else replaceMainGoal [← normCursors (← substLits (← getMainGoal))]
@@ -605,6 +611,7 @@ def srcLeafWith (ns : Ident) (evalOnly subst : Bool) : TacticM Unit := do
     runT `(tactic| try simp_all (config := { implicitDefEqProofs := false }) [andThen_ok, andThen_err, rawStoreU64, rawLoadU64, SolanaM.pure, SolanaM.fail, UInt64.not_lt, UInt64.not_le,
       UInt64.add_assoc, UInt64.add_comm, add_left_comm', fold_lits, sub_lit, UInt64.toNat_add, nextAcc, writeU8_mem, writeU16_mem, writeU32_mem, writeU64_mem, writeBytes_mem,
       readU64_mem, readSliceVec_mem, readBytes_mem, r64_w64_same, r64_w64_disjoint])
+    if laid then runT `(tactic| all_goals try simp (disch := far_tac) only [m_read_far])
     -- scratch at different places on the two sides: the input region, write by write
     runT `(tactic| all_goals try ((try refine ⟨?_, ?_⟩) <;> first | (simp_all; done) | (agree_tac <;>
       simp_all [UInt64.add_assoc, UInt64.add_comm, add_left_comm'])))
@@ -713,6 +720,20 @@ theorem returns_R {is : Array Insn} {f : Frame} {fs : List Frame} {v : UInt64} {
       Halts is ⟨R v t1 t2 t3 t4 t5 f.r6 f.r7 f.r8 f.r9 f.r10 b, f.ret, fs, env⟩ o := by
   obtain ⟨r, e0, e6, e7, e8, e9, e10, h⟩ := h
   exact ⟨r 1, r 2, r 3, r 4, r 5, r, by rw [← e0, ← e6, ← e7, ← e8, ← e9, ← e10, R_self]; exact h⟩
+
+
+/-- The slow helper reads no memory. Its result depends on the three
+arguments alone, even if the compiler spilled a register to the stack. -/
+theorem slow_choice (a b d : UInt64) :
+    (∃ q, ∀ p s, Kit.MD.mulDiv128Slow a b d p s = .ok () (s.writeU64 p q)) ∨
+    (∀ p s, Kit.MD.mulDiv128Slow a b d p s = .err Err.arithmeticOverflow s) := by
+  unfold Kit.MD.mulDiv128Slow
+  simp only [bind, SolanaM.require]
+  split
+  · exact Or.inl ⟨_, fun _ _ => rfl⟩
+  · split
+    · exact Or.inl ⟨_, fun _ _ => rfl⟩
+    · exact Or.inr fun _ _ => rfl
 
 /-- The source's mulDiv128Slow, run where its stack pointer has moved: the same run. -/
 theorem slow_sp (a b d p x : UInt64) (s : SvmState) :
@@ -828,11 +849,17 @@ where
         runT `(tactic| clear h)
         withMainContext do
           let some d := (← getLCtx).findFromUserName? `h' | throwError "slow_call"
-          let x := (← instantiateMVars d.type).getAppArgs.back!
-          let (_, _, g) ← (← getMainGoal).generalizeHyp #[{ expr := x, xName? := `res, hName? := `hm }] #[d.fvarId]
+          -- The last argument of Returns.of is the call. Share its result across
+          -- the source and build even when their stack contents differ.
+          let call := (← instantiateMVars d.type).getAppArgs.back!
+          unless call.isAppOfArity ``Kit.MD.mulDiv128Slow 5 do throwError "unexpected slow call"
+          let args := call.getAppArgs
+          let choice := mkApp3 (mkConst ``slow_choice) args[0]! args[1]! args[2]!
+          let g ← (← getMainGoal).assert `choice (← inferType choice) choice
+          let (_, g) ← g.intro1P
           replaceMainGoal [g]
-        runT `(tactic| cases res <;> simp only [Returns.of] at h' <;> obtain ⟨_, _, _, _, _, _, h⟩ := returns_R h')
-        runT `(tactic| all_goals try obtain rfl := slow_err hm)
+        runT `(tactic| rcases choice with ⟨q, hm⟩ | hm <;> simp only [hm, Returns.of] at h' <;>
+          obtain ⟨_, _, _, _, _, _, h⟩ := returns_R h')
         runT `(tactic| all_goals try simp only at h)
         symGoals loops calls joins stop
       else if let some (_, l, ``ZeroLoopAt) := loops.find? (·.1 == pc) then

@@ -42,6 +42,11 @@ jobs:
           lsk test
           lsk prove | tee prove.txt
           grep -q 'bytecode: PROVEN' prove.txt
+          # A stack spill before the slow divide, followed by another input read.
+          cp "$GITHUB_WORKSPACE/tests/muldiv/Program.lean" Program.lean
+          lsk prove --laid-out | tee layout.txt
+          grep -q 'bytecode: PROVEN under InputLaidOut' layout.txt
+          grep -q 'RefinesOn InputLaidOut' Proof/demo.lean
           # a program that calls another program: proven under the two assumptions lsk prove names
           cd "$RUNNER_TEMP"
           LSK_GIT="$GITHUB_WORKSPACE" LSK_REV="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" lsk new demo2 --cpi
