@@ -1,0 +1,13 @@
+name = "native_pool_canary"
+version = "0.1.0"
+defaultTargets = ["NativePoolCanary", "Observation"]
+
+[[require]]
+name = "lean-solana-kit"
+path = "../.."
+
+[[lean_lib]]
+name = "NativePoolCanary"
+
+[[lean_lib]]
+name = "Observation"
