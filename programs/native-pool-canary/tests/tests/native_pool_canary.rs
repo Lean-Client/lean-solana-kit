@@ -158,6 +158,41 @@ fn read_only_account_canary() {
         "short pool balance",
     );
     assert_eq!(snapshot(&svm), b);
+    svm.set_account(pool, p.clone()).unwrap();
+    // Overflow fixtures (review): an unchecked wrapping sum would match the
+    // vault amount, but the checked additions must reject with
+    // ArithmeticOverflow and leave every inspected account unchanged.
+    for (tokens, vault_amount, label) in [
+        (u64::MAX, 49, "tokens plus claims overflows"),
+        (u64::MAX - 30, 19, "adding retired overflows"),
+    ] {
+        let mut overflow_pool = p.clone();
+        put(&mut overflow_pool.data, 120, tokens);
+        let mut overflow_vault = v.clone();
+        put(&mut overflow_vault.data, 64, vault_amount);
+        svm.set_account(pool, overflow_pool).unwrap();
+        svm.set_account(vault, overflow_vault).unwrap();
+        let b = snapshot(&svm);
+        assert_rejected(
+            send(&mut svm, &payer, &holder, program, keys, true, vec![0]),
+            InstructionError::ArithmeticOverflow,
+            label,
+        );
+        assert_eq!(snapshot(&svm), b, "{label}: fixture accounts changed");
+        svm.set_account(pool, p.clone()).unwrap();
+        svm.set_account(vault, v.clone()).unwrap();
+    }
+    let mut overflow_pool = p.clone();
+    put(&mut overflow_pool.data, 104, u64::MAX);
+    put(&mut overflow_pool.data, 112, 10_001_001);
+    svm.set_account(pool, overflow_pool).unwrap();
+    let b = snapshot(&svm);
+    assert_rejected(
+        send(&mut svm, &payer, &holder, program, keys, true, vec![0]),
+        InstructionError::ArithmeticOverflow,
+        "floor plus sol overflows",
+    );
+    assert_eq!(snapshot(&svm), b);
     svm.set_account(pool, p).unwrap();
     send(&mut svm, &payer, &holder, program, keys, true, vec![0]).expect("valid observation");
     assert_eq!(snapshot(&svm), before);

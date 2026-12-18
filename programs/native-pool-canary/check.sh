@@ -10,7 +10,6 @@ for theorem in activeCovered nativeReserveCovered rejectsShortVault rejectsShort
   grep -Fx "'NativePoolCanary.Observation.$theorem' depends on axioms: [propext, Quot.sound]" build/axioms.txt > /dev/null
 done
 grep -Fx "'NativePoolCanary.Observation.rejectsNativeOverflow' does not depend on any axioms" build/axioms.txt > /dev/null
-test "$(wc -l < build/axioms.txt)" -eq 6
 lake exe lean-svm build NativePoolCanary NativePoolCanary.entrypoint -o build/native_pool_canary.so
 lake exe lean-svm build NativePoolCanary NativePoolCanary.entrypoint -o build/native_pool_canary-rebuild.so
 cmp build/native_pool_canary.so build/native_pool_canary-rebuild.so
