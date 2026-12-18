@@ -1,0 +1,20 @@
+name = "airdrop"
+version = "0.1.0"
+defaultTargets = ["Airdrop"]
+
+# The kit, from inside this repo (programs/<name>/ → repo root). Brings Kit + Spec + lean-svm.
+[[require]]
+name = "lean-solana-kit"
+path = "../.."
+
+[[lean_lib]]
+name = "Airdrop"              # the program (import Kit)
+
+[[lean_lib]]
+name = "SolanaOS"             # source specs: exact final state, nonzero exit
+globs = ["SolanaOS.+"]
+
+[[lean_lib]]
+name = "Proof"                # refine_auto: ELF ⊑ source (big machine; see docs)
+globs = ["Proof.+"]
+moreLeanArgs = ["--tstack=1048576"]
