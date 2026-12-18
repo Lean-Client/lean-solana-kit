@@ -1,0 +1,6 @@
+SolanaOS Lean programs
+Copyright 2026 Solizardking
+
+Built on Lean Solana Kit (https://github.com/MidTermDev/lean-solana-kit, Apache-2.0) and lean-svm
+(https://github.com/aeyakovenko/lean-svm). SolanaOS/NZ.lean adapts the nonzero-exit walk from lean-amm
+(https://github.com/MidTermDev/lean-amm, Apache-2.0).
